@@ -109,7 +109,7 @@ I went with charcoal and coral, a fine grid texture, and italic Instrument Serif
 
 ## Demo video
 
-I recorded a 55-second walkthrough at `demo/signup-showdown-demo.mp4`:
+I recorded a 48-second walkthrough at `https://www.youtube.com/watch?v=K8z-5q6r7qk`:
 
 https://github.com/Emanuelmsjv/flagsmith-signup-showdown/raw/main/demo/signup-showdown-demo.mp4
 
