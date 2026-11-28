@@ -347,7 +347,7 @@ export default function SignupShowdown() {
           </header>
 
           <section className="py-14 md:py-20">
-            <p className="micro mb-6 text-coral">// Track 01 · A/B experiment</p>
+            <p className="micro mb-6 text-coral">{"// Track 01 · A/B experiment"}</p>
             <h1 className="display text-5xl sm:text-6xl md:text-8xl">
               Pricing
               <br />
@@ -577,7 +577,7 @@ export default function SignupShowdown() {
       {killOpen && (
         <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Confirm experiment control">
           <div className="modal-card">
-            <p className="micro text-coral">// Human approval gate</p>
+            <p className="micro text-coral">{"// Human approval gate"}</p>
             <h3 className="display mt-4 text-3xl">
               {isPaused ? "Resume" : "Pause"} experiment 1674?
             </h3>
