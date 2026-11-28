@@ -36,6 +36,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
         "Content-Type": "application/json",
       },
       cache: "no-store",
+      signal: AbortSignal.timeout(10_000),
     });
 
     const text = await response.text();
@@ -66,6 +67,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     env: process.env,
     windowsHide: true,
     maxBuffer: 1024 * 1024,
+    timeout: 15_000,
   });
 
   if (result.error) throw result.error;

@@ -13,7 +13,6 @@
   },
   "dependencies": {
     "@flagsmith/flagsmith": "^12.6.0",
-    "flagsmith": "^10.0.0",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0"

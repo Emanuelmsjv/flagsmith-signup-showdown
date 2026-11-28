@@ -40,14 +40,18 @@ npm run dev
 
 Open http://localhost:3000.
 
-Client-side flag evaluation needs only the public environment key already in the code. Server-side experiment control needs either:
+Client-side flag evaluation needs only the public environment key already in the code. That key is public by design — the Flagsmith SDK has to send it from the browser. Never put an admin token in a `NEXT_PUBLIC_*` variable.
+
+Server-side reads need either:
 
 ```bash
 npm install -g @flagsmith/cli
 flagsmith login
 ```
 
-or `FLAGSMITH_API_TOKEN` in `.env`.
+or `FLAGSMITH_API_TOKEN` in `.env.local`.
+
+The kill switch is **disabled by default**. To enable it, set `EXPERIMENT_CONTROL_TOKEN` in `.env.local`, restart the app, and enter that same value in the approval modal after typing `PAUSE`. The route also checks the request origin, requires the token on every mutation, rate-limits attempts, and returns generic errors to the browser.
 
 ## What the app demonstrates
 
@@ -56,7 +60,7 @@ or `FLAGSMITH_API_TOKEN` in `.env`.
 3. **Real conversion** — choosing a plan emits `plan_selected` with the same identifier, then calls `flushEvents()`.
 4. **Simulated crowd** — the console generates fresh identities; Flagsmith assigns each one, and the app emits exposure + conversion events.
 5. **Local readouts** — exposures, conversions, and lift update instantly; Flagsmith's own Bayesian results are polled separately and honestly shown as pending until the warehouse processes them.
-6. **Kill switch** — a two-step modal requires the typed phrase `PAUSE` before the server route pauses experiment `1674`.
+6. **Kill switch** — a two-step modal requires both the typed phrase `PAUSE` and the server control token before the route pauses experiment `1674`.
 
 ## Agent tool
 
@@ -112,13 +116,13 @@ It covers the hypothesis, live assignment, event instrumentation, simulated traf
 3. **0:35–0:55** — Show the assigned variant, click a plan, and explain the exposure/conversion pair with the same identifier.
 4. **0:55–1:20** — Run 60 simulated identities; show exposures, conversions, lift, and the event stream.
 5. **1:20–1:40** — Run the agent tool: `status`, `propose`, then show that `apply` refuses without `I_APPROVE`.
-6. **1:40–2:00** — Open the kill switch, type `PAUSE`, and explain the typed human gate. Close on the three-track summary.
+6. **1:40–2:00** — Open the kill switch, type `PAUSE`, enter the server control token, and explain the two-person gate. Close on the three-track summary.
 
 ## Honest notes for judges
 
-- Results can take hours because the Flagsmith warehouse was still `pending_connection` during the build. The app shows that status instead of faking statistical significance.
+- Flagsmith computes experiment results **on demand** via **Refresh results** (at most once every 5 minutes), not continuously. The app initially showed `PENDING` because no refresh had been requested; after refreshing, the results API returned real counts (`control` 27 exposures / 11 conversions, `annual_first` 28 / 12). Statistical inference stays `null` while a variation has fewer than 50 identities, so the app still refuses to claim a winner.
 - Simulated traffic is explicitly labeled as simulated. Flagsmith handles real assignment and event collection; the app supplies realistic outcomes for the demo.
-- The kill switch is human-gated twice: typed confirmation in the UI, and an approval phrase in the agent CLI.
+- The kill switch is human-gated three ways: typed `PAUSE` in the UI, a server-only control token enforced on every mutation, and an approval phrase in the agent CLI. The agent also rejects stale, consumed, or out-of-date proposals.
 
 ## Links
 

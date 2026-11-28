@@ -76,6 +76,7 @@ export default function SignupShowdown() {
   const [resultsError, setResultsError] = useState<string | null>(null);
   const [killOpen, setKillOpen] = useState(false);
   const [killPhrase, setKillPhrase] = useState("");
+  const [controlToken, setControlToken] = useState("");
   const [killBusy, setKillBusy] = useState(false);
   const [killError, setKillError] = useState<string | null>(null);
 
@@ -275,7 +276,10 @@ export default function SignupShowdown() {
     try {
       const response = await fetch("/api/experiment/kill", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "x-control-token": controlToken,
+        },
         body: JSON.stringify({ action, confirm: killPhrase }),
       });
       const data = (await response.json()) as { status?: string; error?: string };
@@ -284,12 +288,13 @@ export default function SignupShowdown() {
       pushLog(`Human-approved kill switch · experiment ${action === "pause" ? "paused" : "resumed"}`);
       setKillOpen(false);
       setKillPhrase("");
+      setControlToken("");
     } catch (error) {
       setKillError(error instanceof Error ? error.message : "Experiment control failed");
     } finally {
       setKillBusy(false);
     }
-  }, [killPhrase, loadOfficial, official.status, pushLog]);
+  }, [controlToken, killPhrase, loadOfficial, official.status, pushLog]);
 
   const monthly = stats["Monthly first"];
   const annual = stats["Annual first"];
@@ -582,8 +587,8 @@ export default function SignupShowdown() {
               {isPaused ? "Resume" : "Pause"} experiment 1674?
             </h3>
             <p className="mt-4 text-sm leading-relaxed text-cream/60">
-              This calls the Flagsmith Admin API through the server route. No agent may perform
-              this action without a person typing the exact confirmation phrase.
+              This calls the Flagsmith Admin API through the server route. A person must type the
+              exact phrase and enter the server control token; the token is never logged or stored.
             </p>
             <label className="mt-6 block">
               <span className="micro mb-2 block text-white/35">
@@ -597,9 +602,20 @@ export default function SignupShowdown() {
                 autoFocus
               />
             </label>
+            <label className="mt-4 block">
+              <span className="micro mb-2 block text-white/35">Admin control token</span>
+              <input
+                className="field"
+                type="password"
+                value={controlToken}
+                onChange={(event) => setControlToken(event.target.value)}
+                placeholder="From EXPERIMENT_CONTROL_TOKEN"
+                autoComplete="off"
+              />
+            </label>
             {killError && <p className="mt-3 text-xs text-coral">{killError}</p>}
             <div className="mt-7 flex justify-end gap-3">
-              <button className="btn-ghost" onClick={() => { setKillOpen(false); setKillPhrase(""); setKillError(null); }}>
+              <button className="btn-ghost" onClick={() => { setKillOpen(false); setKillPhrase(""); setControlToken(""); setKillError(null); }}>
                 Cancel
               </button>
               <button className="btn-danger" onClick={() => void runKillSwitch()} disabled={killBusy}>

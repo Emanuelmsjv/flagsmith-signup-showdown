@@ -34,6 +34,7 @@ async function api(path, method = "GET") {
       method,
       headers: { Authorization: `Token ${token}`, "Content-Type": "application/json" },
       cache: "no-store",
+      signal: AbortSignal.timeout(10_000),
     });
     const text = await response.text();
     if (!response.ok) throw new Error(`Flagsmith ${method} ${path} failed (${response.status}): ${text.slice(0, 200)}`);
@@ -58,6 +59,7 @@ async function api(path, method = "GET") {
     env: process.env,
     windowsHide: true,
     maxBuffer: 1024 * 1024,
+    timeout: 15_000,
   });
   if (result.status !== 0) {
     throw new Error((result.stderr || result.stdout || "Flagsmith CLI failed").trim().slice(0, 400));
@@ -93,7 +95,8 @@ async function status() {
 }
 
 async function evaluate() {
-  const count = Math.max(1, Math.min(20, Number(arg("count", "6"))));
+  const parsedCount = Number(arg("count", "6"));
+  const count = Math.max(1, Math.min(20, Math.floor(Number.isFinite(parsedCount) ? parsedCount : 6)));
   const client = createFlagsmithInstance();
   await client.init({ environmentID: ENVIRONMENT_KEY, fetch: globalThis.fetch });
   const assignments = [];
@@ -127,6 +130,7 @@ async function propose() {
     reason: arg("reason", "Agent recommendation pending human review"),
     createdAt: new Date().toISOString(),
     approvalPhrase: "I_APPROVE",
+    consumed: false,
   };
   writeFileSync(PROPOSAL_PATH, `${JSON.stringify(proposal, null, 2)}\n`);
 
@@ -152,9 +156,21 @@ async function apply() {
   if (proposal.experimentId !== EXPERIMENT_ID || !["pause", "start"].includes(proposal.action)) {
     throw new Error("Proposal targets an unsupported experiment or action.");
   }
+  if (proposal.approvalPhrase !== "I_APPROVE" || proposal.consumed) {
+    throw new Error("Proposal is invalid or already consumed. Run `propose` again.");
+  }
+
+  const live = await api(`${EXPERIMENTS_PATH}/${EXPERIMENT_ID}/`);
+  if (live.status !== proposal.currentStatus) {
+    throw new Error("Experiment state changed since the proposal. Run `propose` again.");
+  }
 
   const endpoint = proposal.action === "pause" ? "pause" : "start";
   const experiment = await api(`${EXPERIMENTS_PATH}/${EXPERIMENT_ID}/${endpoint}/`, "POST");
+  writeFileSync(
+    PROPOSAL_PATH,
+    `${JSON.stringify({ ...proposal, consumed: true, consumedAt: new Date().toISOString() }, null, 2)}\n`,
+  );
   print({
     ok: true,
     approvedBy: "human",

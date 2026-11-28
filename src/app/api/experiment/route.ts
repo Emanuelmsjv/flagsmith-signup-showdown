@@ -15,7 +15,7 @@ export async function GET() {
       projectId: PROJECT_ID,
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unable to read experiment status";
-    return Response.json({ error: message }, { status: 500 });
+    console.error("[experiment status] Failed to read experiment", error);
+    return Response.json({ error: "Unable to read experiment status. Check server logs." }, { status: 502 });
   }
 }

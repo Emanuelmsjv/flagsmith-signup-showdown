@@ -8,7 +8,8 @@ const ENVIRONMENT_KEY = "ksztQFVDmAZWaofwQhZ2LZ";
 const FEATURE_NAME = "pricing_variant";
 const METRIC_NAME = "plan_selected";
 const EXPERIMENT_ID = 1674;
-const count = Math.max(1, Math.min(500, Number(process.argv[2] ?? process.env.COUNT ?? 40)));
+const parsedCount = Number(process.argv[2] ?? process.env.COUNT ?? 40);
+const count = Math.max(1, Math.min(500, Math.floor(Number.isFinite(parsedCount) ? parsedCount : 40)));
 
 const client = createFlagsmithInstance();
 await client.init({
