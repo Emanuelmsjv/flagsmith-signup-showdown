@@ -22,6 +22,24 @@ type Official = {
   error?: string;
 };
 
+type RefreshData = {
+  results?: unknown;
+  refresh?: { requested: boolean; cooldownSeconds?: number };
+  error?: string;
+};
+
+type OfficialSummary = {
+  asOf: string | null;
+  controlN: number | null;
+  controlConversions: number | null;
+  annualN: number | null;
+  annualConversions: number | null;
+  lift: number | null;
+  chance: number | null;
+  ciLow: number | null;
+  ciHigh: number | null;
+};
+
 type ExperimentFeature = {
   enabled: boolean;
   value: unknown;
@@ -56,6 +74,34 @@ function shortId(id: string) {
   return id.length > 18 ? `${id.slice(0, 10)}…${id.slice(-5)}` : id;
 }
 
+function summarizeResults(value: unknown): OfficialSummary {
+  const result = value as {
+    as_of?: unknown;
+    payload?: {
+      metrics?: Array<{
+        variants?: Record<string, { n?: number; sum?: number }>;
+        inference?: Record<string, { lift?: number; chance_to_win?: number; ci_low?: number; ci_high?: number }>;
+      }>;
+    };
+  } | null;
+  const metric = result?.payload?.metrics?.[0];
+  const variants = metric?.variants ?? {};
+  const inference = metric?.inference?.annual_first;
+  const numberOrNull = (input: unknown) => (typeof input === "number" ? input : null);
+
+  return {
+    asOf: typeof result?.as_of === "string" ? result.as_of : null,
+    controlN: numberOrNull(variants.control?.n),
+    controlConversions: numberOrNull(variants.control?.sum),
+    annualN: numberOrNull(variants.annual_first?.n),
+    annualConversions: numberOrNull(variants.annual_first?.sum),
+    lift: numberOrNull(inference?.lift),
+    chance: numberOrNull(inference?.chance_to_win),
+    ciLow: numberOrNull(inference?.ci_low),
+    ciHigh: numberOrNull(inference?.ci_high),
+  };
+}
+
 export default function SignupShowdown() {
   const clientRef = useRef<FlagsmithClient | null>(null);
   const bootedRef = useRef(false);
@@ -74,6 +120,8 @@ export default function SignupShowdown() {
   const [official, setOfficial] = useState<Official>({});
   const [results, setResults] = useState<unknown>(null);
   const [resultsError, setResultsError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshNote, setRefreshNote] = useState<string | null>(null);
   const [killOpen, setKillOpen] = useState(false);
   const [killPhrase, setKillPhrase] = useState("");
   const [controlToken, setControlToken] = useState("");
@@ -107,6 +155,35 @@ export default function SignupShowdown() {
       setResultsError(error instanceof Error ? error.message : "Unable to read results");
     }
   }, []);
+
+  const refreshFlagsmith = useCallback(async () => {
+    setRefreshing(true);
+    setRefreshNote(null);
+    try {
+      const response = await fetch("/api/experiment/refresh", { method: "POST", cache: "no-store" });
+      const data = (await response.json()) as RefreshData;
+      if (!response.ok) throw new Error(data.error ?? "Unable to refresh results");
+      setResults(data.results ?? null);
+      await loadOfficial();
+      if (data.refresh && !data.refresh.requested) {
+        const seconds = data.refresh.cooldownSeconds;
+        setRefreshNote(
+          seconds
+            ? `Flagsmith refresh is cooling down (${seconds}s). Showing the latest computed results.`
+            : "Flagsmith refreshed recently. Showing the latest computed results.",
+        );
+      } else {
+        setRefreshNote("Flagsmith recomputed the latest results.");
+        pushLog("Requested fresh Flagsmith results");
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to refresh results";
+      setRefreshNote(message);
+      pushLog(`Refresh failed · ${message}`);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [loadOfficial, pushLog]);
 
   useEffect(() => {
     if (bootedRef.current) return;
@@ -303,6 +380,7 @@ export default function SignupShowdown() {
   const lift = monthlyRate > 0 ? ((annualRate - monthlyRate) / monthlyRate) * 100 : 0;
   const totalExposures = monthly.exposures + annual.exposures;
   const totalConversions = monthly.conversions + annual.conversions;
+  const officialSummary = useMemo(() => summarizeResults(results), [results]);
 
   const plans = useMemo(() => {
     const monthlyPlan = {
@@ -366,8 +444,12 @@ export default function SignupShowdown() {
                 recorded against a stable identity.
               </p>
               <div className="flex flex-wrap gap-3 md:justify-end">
-                <button className="btn-ghost" onClick={() => { void loadOfficial(); void loadResults(); }}>
-                  ↻ Refresh Flagsmith
+                <button
+                  className="btn-ghost"
+                  onClick={() => void refreshFlagsmith()}
+                  disabled={refreshing}
+                >
+                  {refreshing ? "↻ Refreshing…" : "↻ Refresh Flagsmith"}
                 </button>
                 <button
                   className="btn-danger"
@@ -390,7 +472,11 @@ export default function SignupShowdown() {
             <StatCard label="Local exposures" value={totalExposures.toLocaleString()} sub={`${shortId(visitorId)} assigned ${bucket}`} />
             <StatCard label="Local conversions" value={totalConversions.toLocaleString()} sub={`metric · ${METRIC_NAME}`} />
             <StatCard label="Observed lift" value={`${lift >= 0 ? "+" : ""}${lift.toFixed(1)}%`} sub="annual vs monthly-first" accent />
-            <StatCard label="Flagsmith results" value={results === null ? "PENDING" : "READY"} sub={resultsError ? resultsError.slice(0, 42) : "warehouse processing may take hours"} />
+            <StatCard
+              label="Flagsmith results"
+              value={results === null ? "PENDING" : "READY"}
+              sub={resultsError ? resultsError.slice(0, 42) : officialSummary.asOf ? `as of ${officialSummary.asOf.slice(11, 16)} UTC` : "click refresh to compute"}
+            />
           </section>
 
           <section className="mb-16 grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
@@ -518,10 +604,29 @@ export default function SignupShowdown() {
   startedAt: official.startedAt ?? null,
 }, null, 2)}
               </pre>
-              <p className="mt-4 text-xs text-white/35">
-                Official Bayesian results: {results === null ? "not available yet" : JSON.stringify(results).slice(0, 180)}
-                {resultsError ? ` · ${resultsError}` : ""}
-              </p>
+              <div className="mt-4 rounded-xl border border-white/10 bg-black/30 p-4 text-xs leading-relaxed text-cream/65">
+                {officialSummary.controlN !== null ? (
+                  <>
+                    <p className="micro text-amber">Official Bayesian result</p>
+                    <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                      <Meta label="Control" value={`${officialSummary.controlConversions ?? "—"}/${officialSummary.controlN}`} />
+                      <Meta label="Annual first" value={`${officialSummary.annualConversions ?? "—"}/${officialSummary.annualN ?? "—"}`} />
+                      <Meta label="Lift" value={officialSummary.lift === null ? "—" : pct(officialSummary.lift)} />
+                      <Meta label="Chance to win" value={officialSummary.chance === null ? "—" : pct(officialSummary.chance)} />
+                    </div>
+                    <p className="mt-3 text-cream/50">
+                      95% credible interval:{" "}
+                      {officialSummary.ciLow === null || officialSummary.ciHigh === null
+                        ? "not available yet"
+                        : `${pct(officialSummary.ciLow)} to ${pct(officialSummary.ciHigh)}`}
+                    </p>
+                  </>
+                ) : (
+                  <p>Official Bayesian results: not available yet. Click Refresh Flagsmith to compute them.</p>
+                )}
+                {refreshNote && <p className="mt-3 text-amber/80">{refreshNote}</p>}
+                {resultsError && <p className="mt-3 text-coral">{resultsError}</p>}
+              </div>
             </div>
 
             <div className="panel p-6 md:p-8">

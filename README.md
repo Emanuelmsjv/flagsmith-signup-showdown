@@ -90,7 +90,7 @@ Copy `skills/flagsmith-experiment-ops/` into an agent's skills directory. The sk
 ```text
 src/app/page.tsx                     server entry
 src/components/signup-showdown.tsx   client experiment UI + SDK events
-src/app/api/experiment/*             status, results, human-gated kill switch
+src/app/api/experiment/*             status, results, refresh, human-gated kill switch
 src/lib/flagsmith-admin.ts           server-side Admin API / CLI bridge
 agent/                               tool manifest + approval-gated CLI
 skills/flagsmith-experiment-ops/     installable Agent Skill
@@ -114,13 +114,14 @@ It covers the hypothesis, live assignment, event instrumentation, simulated traf
 1. **0:00–0:15** — "This is Signup Showdown. One Flagsmith experiment enters three hackathon tracks."
 2. **0:15–0:35** — Show the hypothesis and experiment status; point to the 50/50 multivariate flag and `plan_selected` metric.
 3. **0:35–0:55** — Show the assigned variant, click a plan, and explain the exposure/conversion pair with the same identifier.
-4. **0:55–1:20** — Run 60 simulated identities; show exposures, conversions, lift, and the event stream.
+4. **0:55–1:20** — Run 60 simulated identities, click **↻ Refresh Flagsmith**, and show local tally beside the official exposures, conversions, and lift.
 5. **1:20–1:40** — Run the agent tool: `status`, `propose`, then show that `apply` refuses without `I_APPROVE`.
 6. **1:40–2:00** — Open the kill switch, type `PAUSE`, enter the server control token, and explain the two-person gate. Close on the three-track summary.
 
 ## Honest notes for judges
 
-- Flagsmith computes experiment results **on demand** via **Refresh results** (at most once every 5 minutes), not continuously. The app initially showed `PENDING` because no refresh had been requested; after refreshing, the results API returned real counts (`control` 27 exposures / 11 conversions, `annual_first` 28 / 12). Statistical inference stays `null` while a variation has fewer than 50 identities, so the app still refuses to claim a winner.
+- Flagsmith computes experiment results **on demand**, not continuously. The app's **↻ Refresh Flagsmith** button now calls Flagsmith's `exposures/refresh/` and `results/refresh/` endpoints through a server route, then polls until the `as_of` timestamp changes. Flagsmith enforces a 5-minute cooldown; during cooldown the button returns the latest computed data with a visible note instead of silently doing nothing.
+- With 116 enrolled identities, Flagsmith reported `annual_first` at **+64.4% lift** and **94% chance to be best**, with a 95% credible interval of **-16.1% to 144.9%**. Because the interval crosses zero, the app does not claim statistical certainty. The experiment later showed as paused with a rollout recommendation; no pause was issued by the agent tool.
 - Simulated traffic is explicitly labeled as simulated. Flagsmith handles real assignment and event collection; the app supplies realistic outcomes for the demo.
 - The kill switch is human-gated three ways: typed `PAUSE` in the UI, a server-only control token enforced on every mutation, and an approval phrase in the agent CLI. The agent also rejects stale, consumed, or out-of-date proposals.
 
