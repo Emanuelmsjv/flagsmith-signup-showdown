@@ -5,26 +5,26 @@ description: Operate a Flagsmith A/B experiment end to end — inspect flags, cr
 
 # Flagsmith Experiment Ops
 
-Token-efficient workflow for the Signup Showdown experiment. Every mutating step requires explicit human approval.
+This is the workflow I used for Signup Showdown: read what I need, prove the instrumentation, and ask a human before anything mutates.
 
-## Fixed context
+## The setup I work against
 
 - Project: `56936`
 - Environment: `ksztQFVDmAZWaofwQhZ2LZ` (Development)
 - Feature: `pricing_variant` (multivariate)
-- Control value: `control` → monthly-first UI
-- Treatment value: `annual_first` → annual-first UI
+- Control: `control` → monthly-first UI
+- Treatment: `annual_first` → annual-first UI
 - Metric: `plan_selected`, aggregation `occurrence`, direction `up`
-- Experiment: `1674`, status `running`, 100% rollout, 50/50 split
+- Experiment: `1674` · 116 enrolled · currently paused · 100% rollout · 50/50 split
 
-## Rules
+## Rules I follow
 
-1. Read freely; mutate only after a human says exactly what to change.
-2. Never set flag values from client code. The SDK reads only.
-3. Use `createFlagsmithInstance()`, not `new Flagsmith()`.
-4. Identify before evaluating an experiment. Exposure and conversion must use the same identifier.
-5. Keep the approval phrase `I_APPROVE` for the CLI tool and `PAUSE` / `START` for the UI kill switch.
-6. Assume Flagsmith results lag; the warehouse can take hours to process the first events.
+1. I read freely. I only mutate after a person says exactly what to change.
+2. I never set flag values from client code. The SDK reads only.
+3. I use `createFlagsmithInstance()`, not `new Flagsmith()`.
+4. I identify before evaluating. Exposure and conversion must share one identifier.
+5. I keep `I_APPROVE` for the CLI and `PAUSE` / `START` for the UI kill switch.
+6. Flagsmith computes results on demand. I refresh through the server route.
 
 ## Setup
 
@@ -34,7 +34,7 @@ flagsmith login
 flagsmith init --project 56936
 ```
 
-Alternatively set `FLAGSMITH_API_TOKEN` in the environment. Do not print or commit it.
+Or I set `FLAGSMITH_API_TOKEN` in the environment. I never print or commit it.
 
 ## Read state
 
@@ -45,40 +45,27 @@ flagsmith api api/v1/environments/ksztQFVDmAZWaofwQhZ2LZ/experiments/ --json
 flagsmith api api/v1/environments/ksztQFVDmAZWaofwQhZ2LZ/experiments/1674/results/ --json
 ```
 
-Or use the repo tool:
+Or I use the repo tool:
 
 ```bash
 node agent/flagsmith-agent.mjs status
 node agent/flagsmith-agent.mjs evaluate --count 6
 ```
 
-## Create a new experiment (when no experiment exists)
+## If I need a new experiment
 
-1. Create a multivariate flag with a keyed variation. Every variation needs a `key` or exposures are not recorded.
-
-```bash
-flagsmith api api/v1/projects/56936/features/ \
-  --input scripts/create-feature.json --json
-```
-
-2. Create the metric from the exact event name the app emits.
+I create a keyed multivariate flag, then the metric from the exact event name. The payload in `scripts/create-experiment.json` uses the feature id, metric id, 100% rollout, and 50/50 split.
 
 ```bash
-flagsmith api api/v1/environments/ksztQFVDmAZWaofwQhZ2LZ/experiment-metrics/ \
-  --input scripts/create-metric.json --json
-```
-
-3. Create and start the experiment. The payload in `scripts/create-experiment.json` uses the feature id, metric id, 100% rollout, and a 50/50 split.
-
-```bash
-flagsmith api api/v1/environments/ksztQFVDmAZWaofwQhZ2LZ/experiments/ \
-  --input scripts/create-experiment.json --json
+flagsmith api api/v1/projects/56936/features/ --input scripts/create-feature.json --json
+flagsmith api api/v1/environments/ksztQFVDmAZWaofwQhZ2LZ/experiment-metrics/ --input scripts/create-metric.json --json
+flagsmith api api/v1/environments/ksztQFVDmAZWaofwQhZ2LZ/experiments/ --input scripts/create-experiment.json --json
 flagsmith api api/v1/environments/ksztQFVDmAZWaofwQhZ2LZ/experiments/<id>/start/ -X POST --json
 ```
 
-## Instrument the app
+## Instrumentation
 
-Client SDK (`@flagsmith/flagsmith` 12.4.0+ required):
+I need `@flagsmith/flagsmith` 12.4.0 or newer:
 
 ```ts
 const client = createFlagsmithInstance()
@@ -101,34 +88,36 @@ client.trackEvent("plan_selected", {
 await client.flushEvents()
 ```
 
-For simulated traffic, use a fresh identifier per visitor, then `getExperimentFlag()` and `trackEvent()` with that same identifier. Use `trackExposureEvent("pricing_variant", { identifier, value })` only when the identity is not enrolled in the experiment.
+For simulated traffic I use a fresh identifier per visitor and the same identifier for both events. I only call `trackExposureEvent()` when the identity is not enrolled.
 
 ## Simulate traffic
 
-Use the app console at `/` or:
+I use the app console at `/`, or `npm run experiment:simulate`. Outcomes use fixed propensities (36% annual, 26% monthly): Flagsmith assigns, I simulate the outcome.
+
+## Refresh results
+
+I call the server route:
 
 ```bash
-npm run experiment:simulate
+curl -X POST http://localhost:3000/api/experiment/refresh
 ```
 
-The demo uses fixed propensities (36% annual, 26% monthly) so the story stays honest: Flagsmith performs assignment; the app simulates outcomes.
+It POSTs to `exposures/refresh/` and `results/refresh/`, then polls until `as_of` changes. Flagsmith allows one refresh every five minutes. A `429` is a cooldown, so I show the note and keep the last data.
 
 ## Pause, resume, and approve
 
-UI: click **Kill switch** or **Resume experiment**, then type `PAUSE` or `START`. The server route rejects anything else.
-
-CLI:
+In the UI I click **Kill switch** or **Resume experiment**, type `PAUSE` or `START`, and enter the server token. In the CLI:
 
 ```bash
 node agent/flagsmith-agent.mjs propose --action pause --reason "Lift interval crossed zero"
 node agent/flagsmith-agent.mjs apply --approve I_APPROVE
 ```
 
-`apply` refuses stale proposals older than 30 minutes and never runs without the exact approval phrase.
+`apply` refuses stale, consumed, or out-of-date proposals and anything without the exact approval phrase.
 
 ## Troubleshooting
 
-- `getExperimentFlag` logs "not enrolled": the identity is not in the running experiment; check rollout, flag enabled state, and variation keys.
-- No conversions: confirm the event name is exactly `plan_selected` and that `trackEvent` receives an identifier.
-- No results: check `warehouse-connections/` status. A `pending_connection` state can take hours before the first event is processed.
-- CLI 401: run `flagsmith login` again or refresh `FLAGSMITH_API_TOKEN`.
+- “Not enrolled”: check rollout, flag enabled state, and variation keys.
+- No conversions: check the event name `plan_selected` and the identifier.
+- No results: call the refresh route once; on cooldown, show the last `as_of`.
+- CLI `401`: run `flagsmith login` again or refresh `FLAGSMITH_API_TOKEN`.
