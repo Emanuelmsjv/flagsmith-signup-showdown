@@ -138,5 +138,5 @@ powershell -File scripts/create-demo-slides.ps1
 ## Links
 
 - Hackathon: https://www.wemakedevs.org/hackathons/flagsmith
-- Demo video: https://github.com/Emanuelmsjv/flagsmith-signup-showdown/raw/main/demo/signup-showdown-demo.mp4
+- Demo video: https://www.youtube.com/watch?v=K8z-5q6r7qk
 - Repository: https://github.com/Emanuelmsjv/flagsmith-signup-showdown
