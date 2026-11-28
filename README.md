@@ -109,9 +109,9 @@ I went with charcoal and coral, a fine grid texture, and italic Instrument Serif
 
 ## Demo video
 
-I recorded a 48-second walkthrough at `https://www.youtube.com/watch?v=K8z-5q6r7qk`:
+I recorded a 48-second walkthrough in youtube you can check that by clicking the below link
 
-https://github.com/Emanuelmsjv/flagsmith-signup-showdown/raw/main/demo/signup-showdown-demo.mp4
+https://www.youtube.com/watch?v=K8z-5q6r7qk
 
 It covers the hypothesis, live assignment, event instrumentation, simulated traffic, the agent tool, the approval gate, and the honest results state. I regenerate the slides with:
 
