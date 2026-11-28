@@ -1,0 +1,15 @@
+{
+  "name": "pricing_variant",
+  "type": "MULTIVARIATE",
+  "default_enabled": true,
+  "initial_value": "monthly_first",
+  "description": "Control shows monthly-first pricing; annual_first shows annual-first pricing",
+  "multivariate_options": [
+    {
+      "type": "unicode",
+      "string_value": "annual_first",
+      "key": "annual_first",
+      "default_percentage_allocation": 50
+    }
+  ]
+}

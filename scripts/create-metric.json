@@ -1,0 +1,10 @@
+{
+  "name": "Plan selected",
+  "description": "A visitor chose a pricing plan — primary conversion for the pricing experiment",
+  "aggregation": "occurrence",
+  "direction": "up",
+  "definition": {
+    "event": "plan_selected",
+    "version": 1
+  }
+}

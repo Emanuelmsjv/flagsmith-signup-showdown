@@ -1,0 +1,16 @@
+{
+  "feature": 308122,
+  "name": "Pricing layout showdown",
+  "hypothesis": "Showing the annual plan first increases plan_selected rate by at least 10% versus monthly-first, measured over a simulated one-day session.",
+  "metrics": [
+    { "metric": 1712, "expected_direction": "increase" }
+  ],
+  "experiment_rollout": {
+    "enabled": true,
+    "rollout_percentage": 100,
+    "feature_state_value": { "type": "string", "value": "control" },
+    "multivariate_feature_state_values": [
+      { "multivariate_feature_option": 38610, "percentage_allocation": 50 }
+    ]
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "name": "flagsmith-experiment-ops",
+  "version": "1.0.0",
+  "description": "A narrow agent-callable tool for inspecting, evaluating and safely controlling the Signup Showdown Flagsmith experiment.",
+  "entrypoint": "node agent/flagsmith-agent.mjs",
+  "auth": {
+    "options": ["FLAGSMITH_API_TOKEN", "flagsmith login"]
+  },
+  "tools": [
+    {
+      "name": "flagsmith.status",
+      "command": "status",
+      "description": "Read the running experiment and its Flagsmith results. Never mutates.",
+      "inputSchema": { "type": "object", "properties": {} }
+    },
+    {
+      "name": "flagsmith.evaluate",
+      "command": "evaluate",
+      "description": "Resolve pricing_variant for sample transient identities without recording exposures.",
+      "inputSchema": {
+        "type": "object",
+        "properties": { "count": { "type": "integer", "minimum": 1, "maximum": 20, "default": 6 } }
+      }
+    },
+    {
+      "name": "flagsmith.propose",
+      "command": "propose",
+      "description": "Write a time-limited control proposal to agent/proposal.json. Never mutates Flagsmith.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": { "type": "string", "enum": ["pause", "start"] },
+          "reason": { "type": "string" }
+        },
+        "required": ["action"]
+      }
+    },
+    {
+      "name": "flagsmith.apply",
+      "command": "apply",
+      "description": "Execute a reviewed proposal only when --approve I_APPROVE is supplied by a human.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "approve": { "type": "string", "const": "I_APPROVE" }
+        },
+        "required": ["approve"]
+      }
+    }
+  ]
+}
