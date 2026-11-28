@@ -97,14 +97,22 @@ scripts/                             experiment payloads + headless simulator
 
 Editorial charcoal/coral treatment inspired by Techyscouts, with Instrument Serif italic accents in the spirit of Casa di Solare. Space Grotesk carries the typography; a fine grid texture keeps the "control room" feel without burying the experiment.
 
-## Demo video script (~2 minutes)
+## Demo video
+
+A 55-second walkthrough is committed at `demo/signup-showdown-demo.mp4` and available publicly here:
+
+https://github.com/Emanuelmsjv/flagsmith-signup-showdown/raw/main/demo/signup-showdown-demo.mp4
+
+It covers the hypothesis, live assignment, event instrumentation, simulated traffic, the agent tool, the human approval gate, and the honest results state. The slides are regenerated with `powershell -File scripts/create-demo-slides.ps1`.
+
+## Live demo script (~2 minutes)
 
 1. **0:00–0:15** — "This is Signup Showdown. One Flagsmith experiment enters three hackathon tracks."
-2. **0:15–0:35** — Show the hypothesis and live experiment status from Flagsmith; point to the 50/50 multivariate flag and `plan_selected` metric.
-3. **0:35–0:55** — Show the assigned variant in the app, click a plan, and explain the exposure/conversion pair with the same identifier.
+2. **0:15–0:35** — Show the hypothesis and experiment status; point to the 50/50 multivariate flag and `plan_selected` metric.
+3. **0:35–0:55** — Show the assigned variant, click a plan, and explain the exposure/conversion pair with the same identifier.
 4. **0:55–1:20** — Run 60 simulated identities; show exposures, conversions, lift, and the event stream.
 5. **1:20–1:40** — Run the agent tool: `status`, `propose`, then show that `apply` refuses without `I_APPROVE`.
-6. **1:40–2:00** — Open the kill switch, type `PAUSE`, confirm the experiment pauses in Flagsmith. Close on the three-track summary.
+6. **1:40–2:00** — Open the kill switch, type `PAUSE`, and explain the typed human gate. Close on the three-track summary.
 
 ## Honest notes for judges
 
@@ -115,5 +123,5 @@ Editorial charcoal/coral treatment inspired by Techyscouts, with Instrument Seri
 ## Links
 
 - Hackathon: https://www.wemakedevs.org/hackathons/flagsmith
-- Demo video: _add public URL before submission_
-- Repository: _add public URL before submission_
+- Demo video: https://github.com/Emanuelmsjv/flagsmith-signup-showdown/raw/main/demo/signup-showdown-demo.mp4
+- Repository: https://github.com/Emanuelmsjv/flagsmith-signup-showdown
